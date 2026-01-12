@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Calendar Updates</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+      margin: 0;
+      background: #f5f5f5;
+    }
+    header {
+      background: #7b1fa2;
+      color: #fff;
+      padding: 1rem;
+      text-align: center;
+    }
+    .container {
+      max-width: 1000px;
+      margin: auto;
+      padding: 1rem;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+    }
+    .date {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #4a148c;
+    }
+    .event {
+      margin-top: 0.5rem;
+      font-size: 0.95rem;
+    }
+    .highlight {
+      background: #fff3cd;
+      border-left: 5px solid #ff9800;
+    }
+    @media (max-width: 600px) {
+      header {
+        font-size: 0.95rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>📅 Temple Daily Calendar</h2>
+    <p>Live updates from Google Sheet</p>
+  </header>
+
+  <div class="container" id="calendar"></div>
+
+  <script>
+    const SHEET_URL = "https://opensheet.elk.sh/YOUR_SHEET_ID/Sheet1";
+
+    let lastHash = localStorage.getItem("calendarHash") || "";
+
+    async function loadCalendar() {
+      try {
+        const res = await fetch(SHEET_URL);
+        const dataRaw = await res.json();
+
+        // Ensure data is an array
+        const data = Array.isArray(dataRaw) ? dataRaw : Object.values(dataRaw);
+
+        const container = document.getElementById("calendar");
+        container.innerHTML = "";
+
+        const hash = JSON.stringify(data);
+
+        if (lastHash && lastHash !== hash) {
+          notifyUser();
+        }
+
+        localStorage.setItem("calendarHash", hash);
+        lastHash = hash;
+
+        const today = new Date().toISOString().slice(0,10);
+
+        data.forEach(row => {
+          const card = document.createElement("div");
+          card.className = "card" + (row.date === today ? " highlight" : "");
+
+          card.innerHTML = `
+            <div class="date">${row.date}</div>
+            <div class="event">${row.event}</div>
+          `;
+          container.appendChild(card);
+        });
+      } catch (err) {
+        console.error("Error loading calendar:", err);
+        const container = document.getElementById("calendar");
+        container.innerHTML = "<p style='color:red;'>Failed to load calendar. Please try again later.</p>";
+      }
+    }
+
+    function notifyUser() {
+      if (Notification.permission === "granted") {
+        new Notification("📢 Calendar Updated", {
+          body: "New event/seva has been added or updated"
+        });
+      }
+    }
+
+    if ("Notification" in window) {
+      Notification.requestPermission();
+    }
+
+    loadCalendar();
+    setInterval(loadCalendar, 300000); // Auto refresh every 5 minutes
+  </script>
+</body>
+</html>
